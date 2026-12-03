@@ -27,6 +27,8 @@ void SPI_init(void) {
     SPI->CR1 &= ~(SPI_CR1_CPHA|SPI_CR1_CPOL|SPI_CR1_LSBFIRST); // set CK to 0 when idle and capture first edge on first CK transition, send MSB first
     SPI->CR1 |= (SPI_CR1_BR_2|SPI_CR1_DFF|SPI_CR1_SSI|SPI_CR1_SSM|SPI_CR1_BIDIMODE); // set baud rate divider to 32, datafram is 16bit, set SSI/SSM for software handling, enable bidirectional data line
 
+
+    // check the motorola thing? idk what this means still LOL
     SPI->CR2 &= ~(SPI_CR2_FRF); // select motorola mode (not TI)
     SPI->CR1 |= (SPI_CR1_MSTR); // set master mode
 
@@ -68,3 +70,30 @@ received data.
 4. Wait until RXNE=1 and read the last received data.
 5. Wait until TXE=1 and then wait until BSY=0 before disabling the SPI
 */
+
+// NOTE: BIDIOE = 1 for TRANSMIT, BIDIOE = 0 for RECEIVE
+void SPI_Transmit(uint16_t data) {
+
+    SPI->CR1 |= (SPI_CR1_SPE|SPI_CR1_BIDIOE); // enable SPI, enable BIDIOE to enable transfer
+
+    SPI->DR = data; // input 16-bit data into data register to transfer
+    while((SPI->SR & SPI_SR_TXE) != 1); // wait until TXE = 1, to confirm data transfer
+
+    SPI->CR1 &= ~SPI_CR1_SPE; // disable SPI
+
+}
+
+uint16_t SPI_Receive(void) {
+        
+    uint16_t data;
+
+    SPI->CR1 |= (SPI_CR1_SPE); // enable SPI
+    SPI->CR1 &= ~SPI_CR1_BIDIOE; // clear BIDIOE to enable receiver
+
+    while((SPI->SR & SPI_SR_RXNE) != 1); // wait until RXNE = 1, to confirm data receive
+    data = SPI->DR; // read data from data register
+
+    SPI->CR1 &= ~SPI_CR1_SPE; // disable SPI
+
+    return data;
+}
